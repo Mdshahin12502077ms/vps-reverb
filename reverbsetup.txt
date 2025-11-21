@@ -1,0 +1,108 @@
+
+.env for reverb:
+
+BROADCAST_CONNECTION=reverb
+BROADCAST_DRIVER=reverb
+
+REVERB_APP_ID=250884
+REVERB_APP_KEY=qaj0frsxyhdqsehyegyy
+REVERB_APP_SECRET=vyuyult4tqr7jzhsrgqm
+REVERB_HOST=127.0.0.1
+REVERB_SERVER_PORT=8082
+REVERB_SCHEME=http
+
+VITE_REVERB_APP_KEY=qaj0frsxyhdqsehyegyy
+VITE_REVERB_HOST=foodlab.site
+VITE_REVERB_PORT=443
+VITE_REVERB_SCHEME=wss
+
+
+nginx config in vhost for cloud panel:
+
+add this above all location:
+
+location ^~ /app/ {
+        rewrite ^/reverb/(.*)$ /$1 break;
+        proxy_pass http://127.0.0.1:8082;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+
+open terminal of vps, then:
+
+ cd /etc/systemd/system
+
+then nano php-queue.service
+
+paste:
+
+[Unit]
+Description=Laravel Queue Worker
+After=network.target
+
+[Service]
+User=foodlab
+Group=foodlab
+Restart=always
+RestartSec=5
+
+ExecStart=/usr/bin/php /home/foodlab/htdocs/foodlab.site/artisan queue:work --sleep=3 --tries=3 --timeout=90
+WorkingDirectory=/home/foodlab/htdocs/foodlab.site
+
+StandardOutput=append:/var/log/laravel-queue.log
+StandardError=append:/var/log/laravel-queue-error.log
+
+[Install]
+WantedBy=multi-user.target
+
+CTRL + O to write, CTRL + X to quit;
+
+then nano reverb.service
+
+[Unit]
+Description=Laravel Reverb Server
+After=network.target
+
+[Service]
+Type=simple
+User=foodlab
+Group=foodlab
+Restart=always
+RestartSec=5
+WorkingDirectory=/home/foodlab/htdocs/foodlab.site
+ExecStart=/usr/bin/php /home/foodlab/htdocs/foodlab.site/artisan reverb:start
+StandardOutput=append:/var/log/reverb.log
+StandardError=append:/var/log/reverb.log
+Environment="APP_ENV=production"
+
+[Install]
+WantedBy=multi-user.target
+
+CTRL + O to write, CTRL + X to quit;
+
+sudo systemctl start php-queue.service
+sudo systemctl enable php-queue.service
+
+sudo systemctl start reverb.service
+sudo systemctl enable reverb.service
+
+use sudo systemctl status <service name . service> to see status
+
+
+tail -f 20 /var/log/laravel-queue.log - to see logs
+
+tail -f 20 /var/log/laravel-queue-error.log -to see error logs
+
+tail -f 20 /var/log/reverb.log -to see logs
+
+
+reverb status :
+
+sudo systemctl status reverb.service
+
